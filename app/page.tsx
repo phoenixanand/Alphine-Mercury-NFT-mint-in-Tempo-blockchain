@@ -265,8 +265,8 @@ import { CONTRACT_ADDRESS, ABI } from "../constants";
 
 
 const TEMPO_NETWORK = {
-  chainId: "0xA5BF", // 42431 in hex
-  chainName: "Tempo Testnet",
+  chainId: "42431", // 42431 in hex
+  chainName: "Tempo Testnet (Moderato)",
   nativeCurrency: {
     name: "Tempo",
     symbol: "TEMPO",
@@ -286,29 +286,46 @@ export default function Home() {
 
   const ensureTempoNetwork = async () => {
     const ethereum = (window as any).ethereum;
-    if (!ethereum) throw new Error("MetaMask not found");
+    if (!ethereum) throw new Error("Wallet not found");
   
-    const currentChainId = await ethereum.request({
-      method: "eth_chainId",
-    });
-  
-    if (currentChainId === TEMPO_NETWORK.chainId) return;
+    const tempoChainId = "0xA5BF"; // 42431
   
     try {
-      // Try switching first
+      // 1️⃣ Try switching first
       await ethereum.request({
         method: "wallet_switchEthereumChain",
-        params: [{ chainId: TEMPO_NETWORK.chainId }],
+        params: [{ chainId: tempoChainId }],
       });
-    } catch (error: any) {
-      // If the chain is not added, add it
-      if (error.code === 4902) {
+    } catch (switchError: any) {
+      // 2️⃣ If chain is not added, add it
+      if (
+        switchError.code === 4902 ||
+        switchError.message?.includes("Unrecognized chain ID")
+      ) {
         await ethereum.request({
           method: "wallet_addEthereumChain",
-          params: [TEMPO_NETWORK],
+          params: [
+            {
+              chainId: tempoChainId,
+              chainName: "Tempo Testnet (Moderato)",
+              rpcUrls: ["https://rpc.moderato.tempo.xyz"],
+              nativeCurrency: {
+                name: "Tempo",
+                symbol: "TEMPO",
+                decimals: 18,
+              },
+              blockExplorerUrls: ["https://explore.tempo.xyz"],
+            },
+          ],
+        });
+  
+        // 3️⃣ AFTER ADDING → SWITCH AGAIN (THIS IS THE MISSING STEP)
+        await ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: tempoChainId }],
         });
       } else {
-        throw error;
+        throw switchError;
       }
     }
   };

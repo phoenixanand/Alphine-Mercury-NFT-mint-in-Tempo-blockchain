@@ -67,15 +67,56 @@ export default function RootLayout({
   const [account, setAccount] = useState<string | null>(null);
 
   const connectWallet = async () => {
-    if (!(window as any).ethereum) {
-      alert("Install MetaMask");
+    const ethereum = (window as any).ethereum;
+  
+    if (!ethereum) {
+      alert("No wallet found. Install MetaMask, Rabby, or OKX.");
       return;
     }
-
-    const accounts = await (window as any).ethereum.request({
+  
+    const accounts = await ethereum.request({
       method: "eth_requestAccounts",
     });
-
+  
+    // 🔥 AUTO ADD + SWITCH TO TEMPO
+    try {
+      const currentChainId = await ethereum.request({
+        method: "eth_chainId",
+      });
+  
+      if (currentChainId !== "42431") {
+        try {
+          await ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: "42431" }],
+          });
+        } catch (switchError: any) {
+          if (switchError.code === 4902) {
+            await ethereum.request({
+              method: "wallet_addEthereumChain",
+              params: [
+                {
+                  chainId: "42431",
+                  chainName: "Tempo Testnet (Moderato)",
+                  rpcUrls: ["https://rpc.moderato.tempo.xyz"],
+                  nativeCurrency: {
+                    name: "Tempo",
+                    symbol: "TEMPO",
+                    decimals: 18,
+                  },
+                  blockExplorerUrls: ["https://explore.tempo.xyz"],
+                },
+              ],
+            });
+          } else {
+            throw switchError;
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Network switch failed", err);
+    }
+  
     setAccount(accounts[0]);
   };
 
